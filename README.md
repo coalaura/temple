@@ -1,4 +1,8 @@
-# temple
+<picture>
+	<source media="(prefers-color-scheme: dark)" srcset=".github/banner.svg">
+	<source media="(prefers-color-scheme: light)" srcset=".github/banner-light.svg">
+	<img alt="temple, with Go template braces forming the columns of a classical temple" src=".github/banner-light.svg">
+</picture>
 
 `temple` renders Go templates from the command line. Pass values as `key:value` pairs, load a JSON file, or combine the two.
 
