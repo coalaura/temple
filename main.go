@@ -11,7 +11,9 @@ import (
 )
 
 const commandDescription = `Data is available as {{.key}}. JSON files must contain an object;
---data overrides matching top-level keys with string values.
+all data flags apply in order, replacing matching top-level keys.
+Use --data for strings, --data:number for numbers, --data:bool for booleans,
+--data:json for JSON values, and --data:file to load a JSON object.
 Missing keys render as empty unless --strict is enabled.
 Use {{index . "app-name"}} for keys containing punctuation.
 
@@ -19,7 +21,7 @@ Examples:
 	temple input.templ -o example.txt -d key:value -d key2:value2
 	temple -i greeting.templ -d 'name:Alice Smith'
 	temple fragment.templ --type html -d name:Alice
-	temple config.templ --data-file values.json -d environment:production --strict
+	temple config.templ -d:f values.json -d environment:production -d:n port:8080 --strict
 	temple < input.templ > output.txt
 	temple -i - -o - -d name:Alice < input.templ`
 
@@ -36,6 +38,8 @@ func main() {
 }
 
 func newCommand() *cli.Command {
+	var entries []dataEntry
+
 	return &cli.Command{
 		Name:                      "temple",
 		Usage:                     "Render a Go template with JSON or key:value data",
@@ -43,7 +47,9 @@ func newCommand() *cli.Command {
 		ArgsUsage:                 "[input file]",
 		Version:                   Version,
 		DisableSliceFlagSeparator: true,
-		Action:                    run,
+		Action: func(_ context.Context, command *cli.Command) error {
+			return run(command, entries)
+		},
 		Flags: []cli.Flag{
 			&cli.StringFlag{
 				Name:    "input",
@@ -57,11 +63,11 @@ func newCommand() *cli.Command {
 				Usage:   "output file ('-' for stdout)",
 				Value:   "-",
 			},
-			&cli.StringSliceFlag{
-				Name:    "data",
-				Aliases: []string{"d"},
-				Usage:   "template data 'key:value' (repeatable; values are strings)",
-			},
+			newDataFlag("data", "d", "string 'key:value' (repeatable)", &entries),
+			newDataFlag("data:number", "d:n", "number 'key:value' (repeatable)", &entries),
+			newDataFlag("data:bool", "d:b", "boolean 'key:true' or 'key:false' (repeatable)", &entries),
+			newDataFlag("data:json", "d:j", "JSON value 'key:json' (repeatable)", &entries),
+			newDataFlag("data:file", "d:f", "JSON object file (repeatable)", &entries),
 			&cli.StringFlag{
 				Name:    "type",
 				Aliases: []string{"t"},
@@ -73,16 +79,11 @@ func newCommand() *cli.Command {
 				Aliases: []string{"s"},
 				Usage:   "fail when a referenced data key is missing",
 			},
-			&cli.StringFlag{
-				Name:    "data-file",
-				Aliases: []string{"f"},
-				Usage:   "JSON object file (overridden by --data)",
-			},
 		},
 	}
 }
 
-func run(_ context.Context, command *cli.Command) error {
+func run(command *cli.Command, entries []dataEntry) error {
 	if command.NArg() > 1 {
 		return fmt.Errorf("expected at most one input file")
 	}
@@ -108,7 +109,7 @@ func run(_ context.Context, command *cli.Command) error {
 		return fmt.Errorf("invalid template type %q: expected auto, text, or html", options.mode)
 	}
 
-	data, err := loadData(command.String("data-file"), command.StringSlice("data"))
+	data, err := loadData(entries)
 	if err != nil {
 		return err
 	}

@@ -33,14 +33,14 @@ func (options templateOptions) index(value any, indexes ...any) (any, error) {
 				return nil, fmt.Errorf("missing key %q", name)
 			}
 		case []any:
-			position, valid := key.(int)
+			position, valid := indexPosition(key)
 			if !valid || position < 0 || position >= len(container) {
 				return nil, fmt.Errorf("invalid array index %v", key)
 			}
 
 			value = container[position]
 		case string:
-			position, valid := key.(int)
+			position, valid := indexPosition(key)
 			if !valid || position < 0 || position >= len(container) {
 				return nil, fmt.Errorf("invalid string index %v", key)
 			}
@@ -167,4 +167,16 @@ func isHTML(name string, source []byte) bool {
 
 	source = bytes.TrimPrefix(source, []byte{0xef, 0xbb, 0xbf})
 	return strings.HasPrefix(http.DetectContentType(source), "text/html")
+}
+
+func indexPosition(value any) (int, bool) {
+	switch value := value.(type) {
+	case int:
+		return value, true
+	case int64:
+		position := int(value)
+		return position, int64(position) == value
+	default:
+		return 0, false
+	}
 }

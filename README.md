@@ -48,7 +48,7 @@ Save the defaults in `values.json`:
 Override `environment` for production and write the result to `.env`:
 
 ```sh
-temple -f values.json -d environment:production --strict -o .env config.tmpl
+temple -d:f values.json -d environment:production --strict -o .env config.tmpl
 ```
 
 ```dotenv
@@ -61,10 +61,21 @@ Missing keys normally render as empty strings. With `--strict`, a missing key st
 
 ### Working with data
 
-- `--data-file` expects a JSON object. Use [Go template syntax](https://pkg.go.dev/text/template#hdr-Actions) to access nested fields, loop over arrays, or test conditions.
-- Each `--data` sets a top-level key to a string. It overrides the JSON value, and if you repeat a key, the last value wins.
-- Only the first colon separates the key from the value, so `-d 'url:https://example.com'` works as written.
+- `--data:file` (`-d:f`) loads a JSON object. Use [Go template syntax](https://pkg.go.dev/text/template#hdr-Actions) to access nested fields, loop over arrays, or test conditions.
+- `--data` (`-d`) sets a top-level key to a literal string. Use `--data:number` (`-d:n`), `--data:bool` (`-d:b`), or `--data:json` (`-d:j`) for typed values.
+- All data flags are repeatable and apply in command-line order, including files. Later values replace earlier values at the top level; objects are not deep-merged.
+- Assignments split at the first colon, so `-d 'url:https://example.com'` works as written. File flags take a path instead of a `key:value` pair.
+- Numbers use JSON syntax: `42` becomes a signed 64-bit integer; `42.0`, `0.75`, and `1e3` become 64-bit floats. This also applies to numbers inside JSON values and files. Invalid or out-of-range numbers fail instead of falling back to another type.
+- Booleans accept only `true` or `false`. JSON values can be objects, arrays, strings, numbers, booleans, or `null`.
 - For keys containing punctuation, use `{{index . "app-name"}}`.
+
+```sh
+temple -d:f defaults.json -d:f production.json \
+	-d 'name:Alice' -d:n 'retries:3' -d:n 'ratio:0.75' \
+	-d:b 'enabled:false' -d:j 'tags:["api","public"]' config.tmpl
+```
+
+`--data:file` / `-d:f` replaces the former `--data-file` / `-f` option.
 
 ### Rendering HTML
 
@@ -83,7 +94,10 @@ printf '<span>{{.name}}</span>\n' | temple --type html -d 'name:Ben & Jo'
 | --- | --- |
 | `-i`, `--input` | Read the template from a file (default: `-` for stdin). |
 | `-o`, `--output` | Write the result to a file (default: `-` for stdout). |
-| `-f`, `--data-file` | Load a JSON object from a file. |
-| `-d`, `--data` | Set a `key:value` pair. Repeat for multiple keys. |
+| `-d`, `--data` | Set a string with `key:value` (repeatable). |
+| `-d:n`, `--data:number` | Set an integer or float with `key:number` (repeatable). |
+| `-d:b`, `--data:bool` | Set a boolean with `key:true` or `key:false` (repeatable). |
+| `-d:j`, `--data:json` | Set any JSON value with `key:json` (repeatable). |
+| `-d:f`, `--data:file` | Load a JSON object from a file (repeatable). |
 | `-t`, `--type` | Choose `auto` (default), `text`, or `html`. |
 | `-s`, `--strict` | Fail if a referenced key is missing. |
